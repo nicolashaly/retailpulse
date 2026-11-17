@@ -1,0 +1,125 @@
+# RetailPulse API
+
+API REST de inventario y ventas. Versión 0.1.0, en desarrollo: **no está lista
+para producción.**
+
+## Qué incluye hoy
+
+- FastAPI + `/docs` (Swagger/OpenAPI).
+- Modelos ORM y migración Alembic para **products**, **sales**, **sale_items**, **stock_movements**.
+- PostgreSQL con Docker Compose.
+- Endpoints funcionales `GET /api/v1/health`, `POST /api/v1/products`,
+  `GET /api/v1/products` y `GET /api/v1/products/{id}`.
+- Rutas de ventas y reabastecimiento **pendientes**: devuelven HTTP 501.
+- Pruebas iniciales y lint en GitHub Actions (sin pruebas de integración aún).
+
+## Requisitos
+
+- Windows con PowerShell y **Python 3.12 o superior**.
+- **Docker Desktop** encendido (para PostgreSQL). También se puede usar
+  PostgreSQL instalado localmente si se ajusta `DATABASE_URL`.
+- VS Code con extensiones Python y Pylance.
+
+## Arranque rápido en Windows (PowerShell)
+
+Ejecutar desde la raíz del repositorio:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+Copy-Item .env.example .env
+
+docker compose up -d db
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+- Si no tienes Python 3.12 exactamente, usa `py -3 -m venv .venv` con otra
+  versión compatible, o `python -m venv .venv`.
+- Si PowerShell bloquea `Activate.ps1`, ejecuta en esa terminal:
+  `Set-ExecutionPolicy -Scope Process Bypass`, y vuelve a activar el entorno.
+- Si Docker indica que `5432` está ocupado, revisa si ya tienes PostgreSQL
+  local. No levantes otra base en el mismo puerto sin cambiar la configuración.
+
+Abrir en navegador:
+
+- Documentación y pruebas manuales: http://127.0.0.1:8000/docs
+- Salud de la API: http://127.0.0.1:8000/api/v1/health
+
+### Crear tu primer producto
+
+En Swagger, abre `POST /api/v1/products` y presiona **Try it out**:
+
+```json
+{
+  "sku": "CREMA-236",
+  "name": "Crema hidratante 236 ml",
+  "price": 12990
+}
+```
+
+Resultado esperado: HTTP **201** con un ID asignado y `stock: 0`.
+
+Consulta `GET /api/v1/products` para verlo. Repite el SKU para probar HTTP **409**.
+Introduce `price: -5` para comprobar HTTP **422**.
+
+## Ejecución alternativa: todo en Docker
+
+```powershell
+Copy-Item .env.example .env
+# No ejecutar uvicorn local simultáneamente en puerto 8000.
+docker compose --profile full up --build
+```
+
+La API en Docker aplica `alembic upgrade head` antes de arrancar. Este método
+es útil para verificar contenedores; para desarrollar y depurar con VS Code es más
+cómodo usar **Python local + PostgreSQL en Docker**.
+
+## Pruebas
+
+```powershell
+pytest -q
+ruff check .
+```
+
+Los tests iniciales se ejecutan sin PostgreSQL. Las operaciones reales de
+productos sí necesitan la base y la migración aplicadas. La cobertura todavía
+no incluye transacciones, concurrencia ni integraciones.
+
+## Mapa del proyecto
+
+```text
+app/
+  main.py                 # Crea FastAPI e incluye routers.
+  api/routes/             # Endpoints HTTP.
+  schemas/                # Contratos y validación de JSON (Pydantic).
+  services/               # Lógica de negocio y consultas.
+  models/                 # Estructura relacional (SQLAlchemy ORM).
+  db/                     # Base declarativa, Engine, Session.
+  core/config.py          # Variables de entorno.
+migrations/                # Historial de versiones de tablas (Alembic).
+tests/                     # Pruebas automatizadas.
+docs/                      # Arquitectura y decisiones de diseño.
+compose.yaml               # PostgreSQL en contenedor; API opcional.
+```
+
+## Hoja de ruta
+
+1. `POST /api/v1/stock-movements/restock`: bloquear el producto, aumentar stock y
+   registrar el movimiento **en la misma transacción**, con prueba de integración
+   y verificación de rollback.
+2. `POST /api/v1/sales`: venta transaccional con control de concurrencia y precio
+   histórico por ítem.
+
+## Notas técnicas
+
+- Se utilizan precios en **CLP enteros**. No utilizar `FLOAT` para dinero.
+- `products.stock` nunca debería modificarse sin registrar un movimiento.
+- `sale_items.unit_price` conserva el precio histórico.
+- Las reglas de base de datos complementan, no sustituyen, la validación de la API.
+- La URL de conexión se carga desde `.env` (excluido de Git). La de ejemplo
+  tiene contraseñas inseguras **solo para entorno local**.
+- Esta API todavía **no tiene autenticación**: no exponer públicamente.
+- `GET /health` comprueba la aplicación, no garantiza disponibilidad de DB.
