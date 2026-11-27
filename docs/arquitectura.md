@@ -23,7 +23,7 @@ erDiagram
 
 - **products**: precio actual y stock actual.
 - **sales**: operación y estado.
-- **sale_items**: líneas de venta, cantidad y precio histórico.
+- **sale_items**: líneas de venta, cantidad, y precio y nombre históricos.
 - **stock_movements**: auditoría de cambios, anterior/nuevo y motivo.
 
 ## Decisiones
@@ -35,8 +35,9 @@ units por moneda o NUMERIC con reglas explícitas de redondeo.
 **Por qué stock empieza en cero:** no queremos inventario positivo sin
 movimiento de auditoría. Toda entrada de stock pasa por un reabastecimiento registrado.
 
-**Por qué sale_items guarda unit_price:** el producto puede cambiar de precio,
-pero la venta histórica no debe cambiar.
+**Por qué sale_items guarda unit_price y product_name:** el producto puede cambiar
+de precio o de nombre, pero la venta histórica no debe cambiar. El total de la venta
+se calcula a partir de los ítems y no se guarda, para no tener dos fuentes de verdad.
 
 **Por qué sale_id puede ser NULL en movimientos:** un reabastecimiento no tiene
 venta asociada.
@@ -45,7 +46,9 @@ venta asociada.
 versionar cambios del esquema y hacer revisiones.
 
 **Concurrencia:** comprobar stock antes de comprar NO es suficiente.
-Usaremos bloqueo de fila (p. ej. SELECT FOR UPDATE) o UPDATE condicional.
+Reabastecimientos y ventas bloquean las filas de productos con `SELECT ... FOR UPDATE`
+hasta el commit. Una venta bloquea todos sus productos en orden ascendente de `id`,
+así dos ventas con los mismos productos no pueden caer en deadlock.
 
 **Pendiente de producción:** autenticación, autorización multiempresa,
 idempotencia de ventas, monitoreo, límites de peticiones, auditoría de cambios,

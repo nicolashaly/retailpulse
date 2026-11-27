@@ -9,9 +9,8 @@ para producción.**
 - Modelos ORM y migración Alembic para **products**, **sales**, **sale_items**, **stock_movements**.
 - PostgreSQL con Docker Compose.
 - Endpoints funcionales `GET /api/v1/health`, `POST /api/v1/products`,
-  `GET /api/v1/products`, `GET /api/v1/products/{id}` y
-  `POST /api/v1/stock-movements/restock`.
-- La ruta de ventas está **pendiente** y devuelve HTTP 501.
+  `GET /api/v1/products`, `GET /api/v1/products/{id}`,
+  `POST /api/v1/stock-movements/restock` y `POST /api/v1/sales`.
 - Pruebas unitarias y de integración. GitHub Actions corre el lint y las unitarias.
 
 ## Requisitos
@@ -66,6 +65,27 @@ Resultado esperado: HTTP **201** con un ID asignado y `stock: 0`.
 Consulta `GET /api/v1/products` para verlo. Repite el SKU para probar HTTP **409**.
 Introduce `price: -5` para comprobar HTTP **422**.
 
+### Registrar una venta
+
+El producto empieza sin stock. Primero agrégale unidades con
+`POST /api/v1/stock-movements/restock`:
+
+```json
+{ "product_id": 1, "quantity": 10 }
+```
+
+Después, en `POST /api/v1/sales`:
+
+```json
+{ "items": [{ "product_id": 1, "quantity": 2 }] }
+```
+
+Resultado esperado: HTTP **201** con los ítems, el precio y el nombre de cada
+producto al momento de la venta, y el `total`. El stock baja a 8.
+
+Pide más unidades de las que hay para obtener HTTP **409**, o un `product_id`
+inexistente para obtener HTTP **404**.
+
 ## Ejecución alternativa: todo en Docker
 
 ```powershell
@@ -111,10 +131,10 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
 
 ## Hoja de ruta
 
-1. `POST /api/v1/sales`: venta transaccional con control de concurrencia y precio
-   histórico por ítem.
-2. Prueba de concurrencia con dos reabastecimientos simultáneos del mismo producto.
-3. Pruebas de integración en CI, con un servicio PostgreSQL en GitHub Actions.
+1. Pruebas de concurrencia: dos operaciones simultáneas (reabastecimiento o
+   venta) sobre el mismo producto.
+2. Pruebas de integración en CI, con un servicio PostgreSQL en GitHub Actions.
+3. `GET /api/v1/sales/{id}` para consultar una venta registrada.
 
 ## Notas técnicas
 
@@ -123,7 +143,14 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
 - El reabastecimiento bloquea la fila del producto con `SELECT ... FOR UPDATE` y
   guarda el stock y el movimiento en una sola transacción. Así, dos peticiones
   simultáneas no pierden unidades al actualizar el mismo stock.
-- `sale_items.unit_price` conserva el precio histórico.
+- Una venta bloquea todos sus productos con una sola consulta
+  `SELECT ... FOR UPDATE` ordenada por `id`. Si todas las ventas bloquean en el
+  mismo orden, dos ventas simultáneas no pueden quedar esperándose entre sí
+  (deadlock).
+- Una venta es todo o nada: si un producto no existe (404), está inactivo (409) o
+  no tiene stock suficiente (409), no se guarda nada.
+- `sale_items` guarda `unit_price` y `product_name` tal como estaban al momento de
+  la venta. Si el producto cambia después, la venta no cambia.
 - Las reglas de base de datos complementan, no sustituyen, la validación de la API.
 - La URL de conexión se carga desde `.env` (excluido de Git). La de ejemplo
   tiene contraseñas inseguras **solo para entorno local**.
