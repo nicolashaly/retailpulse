@@ -1,14 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, status
+
+from app.db.session import DbSession
+from app.schemas.stock_movement import RestockRequest, StockMovementRead
+from app.services.stock_service import ProductNotFoundError, restock_product
 
 router = APIRouter(prefix="/stock-movements", tags=["stock_movements"])
 
 
-@router.post("/restock")
-def restock_product() -> None:
-    # TODO: definir RestockRequest con product_id y quantity > 0.
-    # En UNA transacción:
-    # - Obtener producto con bloqueo de fila (o UPDATE ... RETURNING seguro).
-    # - Guardar previous_stock; aumentar stock.
-    # - Registrar movimiento reason='restock' con new_stock/stock_change.
-    # - Confirmar una sola vez con commit.
-    raise HTTPException(status_code=501, detail="No implementado: reabastecimiento")
+@router.post("/restock", response_model=StockMovementRead, status_code=status.HTTP_201_CREATED)
+def post_restock(payload: RestockRequest, db: DbSession) -> StockMovementRead:
+    try:
+        return restock_product(db, payload)
+    except ProductNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Producto no encontrado") from exc
