@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.product import Product
@@ -17,6 +17,9 @@ def make_product(db: Session, sku: str, price: int, stock: int) -> Product:
     db.flush()  # Asigna el id sin confirmar la transacción.
     return product
 
+def count_movements(db: Session, product_id: int) -> int:
+    statement = select(func.count()).where(StockMovement.product_id == product_id)
+    return db.scalar(statement)
 
 def test_sale_decreases_stock_and_records_items_and_movements(
     client: TestClient, db_session: Session
@@ -56,3 +59,72 @@ def test_sale_decreases_stock_and_records_items_and_movements(
     assert len(movements) == 2
     assert {movement.reason for movement in movements} == {"sale"}
     assert {movement.stock_change for movement in movements} == {-3, -1}
+
+def test_sale_unknown_product_returns_404(client: TestClient, db_session: Session) -> None:
+    product = make_product(db_session, sku="TEST-SALE-001", price=1990, stock=10)
+    missing_id = 999_999_999
+
+    response = client.post(
+        SALES_URL,
+        json={
+            "items": [
+                {"product_id": product.id, "quantity": 1},
+                {"product_id": missing_id, "quantity": 1},
+            ]
+        },
+    )
+
+    assert response.status_code == 404
+    assert str(missing_id) in response.json()["detail"]
+    db_session.refresh(product)
+    assert product.stock == 10
+    assert count_movements(db_session, product.id) == 0
+
+
+def test_sale_insufficient_stock_returns_409(client: TestClient, db_session: Session) -> None:
+    coffee = make_product(db_session, sku="TEST-SALE-001", price=1990, stock=10)
+    tea = make_product(db_session, sku="TEST-SALE-002", price=4500, stock=2)
+
+    response = client.post(
+        SALES_URL,
+        json={
+            "items": [
+                {"product_id": coffee.id, "quantity": 3},
+                {"product_id": tea.id, "quantity": 5},
+            ]
+        },
+    )
+
+    assert response.status_code == 409
+    assert str(tea.id) in response.json()["detail"]
+    db_session.refresh(coffee)
+    db_session.refresh(tea)
+    assert coffee.stock == 10
+    assert tea.stock == 2
+    assert count_movements(db_session, coffee.id) == 0
+    assert count_movements(db_session, tea.id) == 0
+
+
+def test_sale_inactive_product_returns_409(client: TestClient, db_session: Session) -> None:
+    coffee = make_product(db_session, sku="TEST-SALE-001", price=1990, stock=10)
+    tea = make_product(db_session, sku="TEST-SALE-002", price=4500, stock=10)
+    tea.is_active = False
+    db_session.flush()
+
+    response = client.post(
+        SALES_URL,
+        json={
+            "items": [
+                {"product_id": coffee.id, "quantity": 1},
+                {"product_id": tea.id, "quantity": 1},
+            ]
+        },
+    )
+
+    assert response.status_code == 409
+    assert str(tea.id) in response.json()["detail"]
+    db_session.refresh(coffee)
+    db_session.refresh(tea)
+    assert coffee.stock == 10
+    assert tea.stock == 10
+    assert count_movements(db_session, coffee.id) == 0
