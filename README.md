@@ -9,9 +9,10 @@ para producción.**
 - Modelos ORM y migración Alembic para **products**, **sales**, **sale_items**, **stock_movements**.
 - PostgreSQL con Docker Compose.
 - Endpoints funcionales `GET /api/v1/health`, `POST /api/v1/products`,
-  `GET /api/v1/products` y `GET /api/v1/products/{id}`.
-- Rutas de ventas y reabastecimiento **pendientes**: devuelven HTTP 501.
-- Pruebas iniciales y lint en GitHub Actions (sin pruebas de integración aún).
+  `GET /api/v1/products`, `GET /api/v1/products/{id}` y
+  `POST /api/v1/stock-movements/restock`.
+- La ruta de ventas está **pendiente** y devuelve HTTP 501.
+- Pruebas unitarias y de integración. GitHub Actions corre el lint y las unitarias.
 
 ## Requisitos
 
@@ -84,9 +85,12 @@ pytest -q
 ruff check .
 ```
 
-Los tests iniciales se ejecutan sin PostgreSQL. Las operaciones reales de
-productos sí necesitan la base y la migración aplicadas. La cobertura todavía
-no incluye transacciones, concurrencia ni integraciones.
+Las pruebas unitarias no necesitan PostgreSQL. Las de integración
+(`pytest -m integration`) usan la base real con la migración aplicada. Cada test
+corre dentro de una transacción que se revierte al final, así que no deja datos.
+
+Si PostgreSQL no está disponible, las pruebas de integración se omiten. Por eso
+en CI hoy solo corren las unitarias.
 
 ## Mapa del proyecto
 
@@ -107,16 +111,18 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
 
 ## Hoja de ruta
 
-1. `POST /api/v1/stock-movements/restock`: bloquear el producto, aumentar stock y
-   registrar el movimiento **en la misma transacción**, con prueba de integración
-   y verificación de rollback.
-2. `POST /api/v1/sales`: venta transaccional con control de concurrencia y precio
+1. `POST /api/v1/sales`: venta transaccional con control de concurrencia y precio
    histórico por ítem.
+2. Prueba de concurrencia con dos reabastecimientos simultáneos del mismo producto.
+3. Pruebas de integración en CI, con un servicio PostgreSQL en GitHub Actions.
 
 ## Notas técnicas
 
 - Se utilizan precios en **CLP enteros**. No utilizar `FLOAT` para dinero.
 - `products.stock` nunca debería modificarse sin registrar un movimiento.
+- El reabastecimiento bloquea la fila del producto con `SELECT ... FOR UPDATE` y
+  guarda el stock y el movimiento en una sola transacción. Así, dos peticiones
+  simultáneas no pierden unidades al actualizar el mismo stock.
 - `sale_items.unit_price` conserva el precio histórico.
 - Las reglas de base de datos complementan, no sustituyen, la validación de la API.
 - La URL de conexión se carga desde `.env` (excluido de Git). La de ejemplo
