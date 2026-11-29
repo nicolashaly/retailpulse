@@ -5,8 +5,22 @@ on:
   pull_request:
 
 jobs:
-  unit-tests:
+  tests:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: retailpulse
+          POSTGRES_PASSWORD: retailpulse
+          POSTGRES_DB: retailpulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U retailpulse -d retailpulse"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,5 +32,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Lint
         run: ruff check .
-      - name: Unit tests (no DB required)
-        run: pytest -q
+      - name: Migrations
+        run: alembic upgrade head
+      - name: Tests
+        run: pytest -q -rs
