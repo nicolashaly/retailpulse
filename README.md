@@ -38,6 +38,9 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+- Antes de `docker compose up`, cambia `cambia-esta-clave` en `.env` por una
+  contraseña propia, la misma en `POSTGRES_PASSWORD` y en `DATABASE_URL`.
+  PostgreSQL la fija al crear la base por primera vez.
 - Si no tienes Python 3.12 exactamente, usa `py -3 -m venv .venv` con otra
   versión compatible, o `python -m venv .venv`.
 - Si PowerShell bloquea `Activate.ps1`, ejecuta en esa terminal:
@@ -111,7 +114,9 @@ pytest -q
 ruff check .
 ```
 
-Las pruebas unitarias no necesitan PostgreSQL. Las de integración
+Todas las pruebas necesitan `.env` (o `DATABASE_URL` definida), aunque las
+unitarias no se conecten a la base. Las pruebas unitarias no necesitan
+PostgreSQL. Las de integración
 (`pytest -m integration`) usan la base real con la migración aplicada. Casi todas
 corren dentro de una transacción que se revierte al final, así que no dejan datos.
 Las de concurrencia (`tests/test_concurrency.py`) necesitan dos transacciones
@@ -160,7 +165,9 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
 - `sale_items` guarda `unit_price` y `product_name` tal como estaban al momento de
   la venta. Si el producto cambia después, la venta no cambia.
 - Las reglas de base de datos complementan, no sustituyen, la validación de la API.
-- La URL de conexión se carga desde `.env` (excluido de Git). La de ejemplo
-  tiene contraseñas inseguras **solo para entorno local**.
+- La configuración se carga desde variables de entorno o desde `.env` (excluido
+  de Git). El código no tiene contraseñas por defecto: si falta `DATABASE_URL`,
+  la aplicación no arranca, y si falta `POSTGRES_PASSWORD`, `docker compose` se
+  detiene con un mensaje que indica qué definir.
 - Esta API todavía **no tiene autenticación**: no exponer públicamente.
 - `GET /health` comprueba la aplicación, no garantiza disponibilidad de DB.
