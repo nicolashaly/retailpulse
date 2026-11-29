@@ -15,6 +15,8 @@ para producción.**
 - Pruebas unitarias y de integración. GitHub Actions corre el lint y todas las
   pruebas contra PostgreSQL.
 
+![Endpoints de RetailPulse en Swagger: health, products, sales y stock_movements](docs/img/swagger-endpoints.png)
+
 ## Requisitos
 
 - Windows con PowerShell y **Python 3.12 o superior**.
@@ -87,6 +89,8 @@ Después, en `POST /api/v1/sales`:
 
 Resultado esperado: HTTP **201** con los ítems, el precio y el nombre de cada
 producto al momento de la venta, y el `total`. El stock baja a 8.
+
+![Respuesta 201 de POST /api/v1/sales con dos ítems, sus precios históricos y el total](docs/img/swagger-sale.png)
 
 Pide más unidades de las que hay para obtener HTTP **409**, o un `product_id`
 inexistente para obtener HTTP **404**.
