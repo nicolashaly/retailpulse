@@ -10,7 +10,8 @@ para producción.**
 - PostgreSQL con Docker Compose.
 - Endpoints funcionales `GET /api/v1/health`, `POST /api/v1/products`,
   `GET /api/v1/products`, `GET /api/v1/products/{id}`,
-  `POST /api/v1/stock-movements/restock` y `POST /api/v1/sales`.
+  `POST /api/v1/stock-movements/restock`, `POST /api/v1/sales` y
+  `GET /api/v1/sales/{id}`.
 - Pruebas unitarias y de integración. GitHub Actions corre el lint y todas las
   pruebas contra PostgreSQL.
 
@@ -87,6 +88,10 @@ producto al momento de la venta, y el `total`. El stock baja a 8.
 Pide más unidades de las que hay para obtener HTTP **409**, o un `product_id`
 inexistente para obtener HTTP **404**.
 
+Para consultar la venta después, usa `GET /api/v1/sales/{id}` con el `id` de la
+respuesta. Devuelve los mismos datos, aunque el producto haya cambiado de precio
+o de nombre. Un `id` inexistente devuelve HTTP **404**.
+
 ## Ejecución alternativa: todo en Docker
 
 ```powershell
@@ -136,7 +141,6 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
 
 1. Pruebas de concurrencia: dos operaciones simultáneas (reabastecimiento o
    venta) sobre el mismo producto.
-2. `GET /api/v1/sales/{id}` para consultar una venta registrada.
 
 ## Notas técnicas
 
