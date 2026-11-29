@@ -24,4 +24,6 @@ class Sale(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
-    items: Mapped[list["SaleItem"]] = relationship(back_populates="sale")
+    items: Mapped[list["SaleItem"]] = relationship(
+        back_populates="sale", order_by="SaleItem.id"
+    )
