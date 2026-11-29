@@ -17,6 +17,10 @@ class InsufficientStockError(Exception):
     pass
 
 
+def get_sale(db: Session, sale_id: int) -> Sale | None:
+    return db.get(Sale, sale_id)
+
+
 def create_sale(db: Session, payload: SaleCreate) -> Sale:
     quantities = {item.product_id: item.quantity for item in payload.items}
     statement = (
