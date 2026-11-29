@@ -129,3 +129,44 @@ def test_sale_inactive_product_returns_409(client: TestClient, db_session: Sessi
     assert tea.stock == 10
     assert count_movements(db_session, coffee.id) == 0
     assert count_movements(db_session, tea.id) == 0
+
+
+def test_get_sale_returns_created_sale(client: TestClient, db_session: Session) -> None:
+    coffee = make_product(db_session, sku="TEST-SALE-001", price=1990, stock=10)
+    created = client.post(
+        SALES_URL, json={"items": [{"product_id": coffee.id, "quantity": 2}]}
+    ).json()
+
+    db_session.expire_all()
+    response = client.get(f"{SALES_URL}/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_get_sale_unknown_id_returns_404(client: TestClient) -> None:
+    response = client.get(f"{SALES_URL}/999999999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Venta no encontrada"
+
+
+def test_get_sale_keeps_historical_price_and_name(
+    client: TestClient, db_session: Session
+) -> None:
+    coffee = make_product(db_session, sku="TEST-SALE-001", price=1990, stock=10)
+    created = client.post(
+        SALES_URL, json={"items": [{"product_id": coffee.id, "quantity": 2}]}
+    ).json()
+
+    coffee.price = 2490
+    coffee.name = "Café renombrado"
+    db_session.flush()
+    db_session.expire_all()  # Obliga a releer desde la base, como una petición nueva.
+
+    response = client.get(f"{SALES_URL}/{created['id']}")
+
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["unit_price"] == 1990
+    assert item["product_name"] == "Producto TEST-SALE-001"
