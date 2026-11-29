@@ -128,3 +128,4 @@ def test_sale_inactive_product_returns_409(client: TestClient, db_session: Sessi
     assert coffee.stock == 10
     assert tea.stock == 10
     assert count_movements(db_session, coffee.id) == 0
+    assert count_movements(db_session, tea.id) == 0
