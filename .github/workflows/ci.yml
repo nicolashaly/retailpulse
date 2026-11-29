@@ -8,6 +8,8 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+psycopg://retailpulse:retailpulse@127.0.0.1:5432/retailpulse
     services:
       db:
         image: postgres:17-alpine
