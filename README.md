@@ -112,8 +112,11 @@ ruff check .
 ```
 
 Las pruebas unitarias no necesitan PostgreSQL. Las de integración
-(`pytest -m integration`) usan la base real con la migración aplicada. Cada test
-corre dentro de una transacción que se revierte al final, así que no deja datos.
+(`pytest -m integration`) usan la base real con la migración aplicada. Casi todas
+corren dentro de una transacción que se revierte al final, así que no dejan datos.
+Las de concurrencia (`tests/test_concurrency.py`) necesitan dos transacciones
+reales que se vean entre sí: confirman sus datos y al terminar borran solo lo que
+crearon.
 
 Si PostgreSQL no está disponible en tu equipo, las pruebas de integración se
 omiten. En CI no pueden omitirse: GitHub Actions levanta PostgreSQL en un
@@ -137,11 +140,6 @@ docs/                      # Arquitectura y decisiones de diseño.
 compose.yaml               # PostgreSQL en contenedor; API opcional.
 ```
 
-## Hoja de ruta
-
-1. Pruebas de concurrencia: dos operaciones simultáneas (reabastecimiento o
-   venta) sobre el mismo producto.
-
 ## Notas técnicas
 
 - Se utilizan precios en **CLP enteros**. No utilizar `FLOAT` para dinero.
@@ -153,6 +151,10 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
   `SELECT ... FOR UPDATE` ordenada por `id`. Si todas las ventas bloquean en el
   mismo orden, dos ventas simultáneas no pueden quedar esperándose entre sí
   (deadlock).
+- Dos pruebas comprueban el bloqueo de fila con transacciones reales en paralelo:
+  mientras una transacción tiene el producto bloqueado, un reabastecimiento no
+  pierde unidades y una venta no vende stock que ya no existe. Si se quita el
+  `FOR UPDATE` de los servicios, ambas pruebas fallan.
 - Una venta es todo o nada: si un producto no existe (404), está inactivo (409) o
   no tiene stock suficiente (409), no se guarda nada.
 - `sale_items` guarda `unit_price` y `product_name` tal como estaban al momento de

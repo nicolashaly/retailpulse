@@ -49,6 +49,7 @@ versionar cambios del esquema y hacer revisiones.
 Reabastecimientos y ventas bloquean las filas de productos con `SELECT ... FOR UPDATE`
 hasta el commit. Una venta bloquea todos sus productos en orden ascendente de `id`,
 así dos ventas con los mismos productos no pueden caer en deadlock.
+`tests/test_concurrency.py` comprueba el bloqueo con dos transacciones reales.
 
 **Pendiente de producción:** autenticación, autorización multiempresa,
 idempotencia de ventas, monitoreo, límites de peticiones, auditoría de cambios,
