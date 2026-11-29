@@ -52,4 +52,4 @@ así dos ventas con los mismos productos no pueden caer en deadlock.
 
 **Pendiente de producción:** autenticación, autorización multiempresa,
 idempotencia de ventas, monitoreo, límites de peticiones, auditoría de cambios,
-seguridad de secretos, pruebas de integración y proceso real de devoluciones.
+seguridad de secretos y proceso real de devoluciones.

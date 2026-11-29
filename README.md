@@ -11,7 +11,8 @@ para producción.**
 - Endpoints funcionales `GET /api/v1/health`, `POST /api/v1/products`,
   `GET /api/v1/products`, `GET /api/v1/products/{id}`,
   `POST /api/v1/stock-movements/restock` y `POST /api/v1/sales`.
-- Pruebas unitarias y de integración. GitHub Actions corre el lint y las unitarias.
+- Pruebas unitarias y de integración. GitHub Actions corre el lint y todas las
+  pruebas contra PostgreSQL.
 
 ## Requisitos
 
@@ -109,8 +110,10 @@ Las pruebas unitarias no necesitan PostgreSQL. Las de integración
 (`pytest -m integration`) usan la base real con la migración aplicada. Cada test
 corre dentro de una transacción que se revierte al final, así que no deja datos.
 
-Si PostgreSQL no está disponible, las pruebas de integración se omiten. Por eso
-en CI hoy solo corren las unitarias.
+Si PostgreSQL no está disponible en tu equipo, las pruebas de integración se
+omiten. En CI no pueden omitirse: GitHub Actions levanta PostgreSQL en un
+contenedor y aplica las migraciones antes de correr las pruebas. Si la base no
+responde, falla el paso de migraciones y el CI queda en rojo.
 
 ## Mapa del proyecto
 
@@ -133,8 +136,7 @@ compose.yaml               # PostgreSQL en contenedor; API opcional.
 
 1. Pruebas de concurrencia: dos operaciones simultáneas (reabastecimiento o
    venta) sobre el mismo producto.
-2. Pruebas de integración en CI, con un servicio PostgreSQL en GitHub Actions.
-3. `GET /api/v1/sales/{id}` para consultar una venta registrada.
+2. `GET /api/v1/sales/{id}` para consultar una venta registrada.
 
 ## Notas técnicas
 
