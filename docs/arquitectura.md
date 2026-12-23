@@ -51,6 +51,17 @@ hasta el commit. Una venta bloquea todos sus productos en orden ascendente de `i
 así dos ventas con los mismos productos no pueden caer en deadlock.
 `tests/test_concurrency.py` comprueba el bloqueo con dos transacciones reales.
 
+**Edición de productos:** `PATCH /api/v1/products/{id}` cambia solo los campos enviados
+(nombre, precio, activo). El SKU no se edita porque identifica al producto, y el stock
+tampoco: solo cambia con un movimiento registrado. Las ventas pasadas no cambian porque
+cada ítem guarda su propio precio y nombre.
+
+**Reportes:** se calculan con `GROUP BY` en PostgreSQL, no en Python, para no traer todas
+las filas a la aplicación. Solo cuentan las ventas `completed`. `created_at` se guarda en
+UTC y el día se calcula en hora de Chile (`America/Santiago`): una venta a las 23:00 en
+Chile ya es el día siguiente en UTC. El reporte por producto muestra el nombre actual del
+producto; el nombre histórico de cada venta sigue en `sale_items`.
+
 **Pendiente de producción:** autenticación, autorización multiempresa,
 idempotencia de ventas, monitoreo, límites de peticiones, auditoría de cambios,
 seguridad de secretos y proceso real de devoluciones.
