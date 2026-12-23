@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.product import ProductCreate
+from app.schemas.product import ProductCreate, ProductUpdate
 
 
 def test_product_valid() -> None:
@@ -27,3 +27,26 @@ def test_initial_stock_cannot_be_set_by_client() -> None:
     assert "stock" not in product.model_fields_set
     with pytest.raises(ValidationError):
         ProductCreate(sku="CREMA-236", name="Crema 236 ml", price=12990, stock=10)
+
+
+def test_product_update_accepts_partial_changes() -> None:
+    changes = ProductUpdate(price=9990)
+    assert changes.model_dump(exclude_unset=True) == {"price": 9990}
+
+
+@pytest.mark.parametrize(
+    "invalid_changes",
+    [
+        {"price": -1},
+        {"name": "   "},
+        {"price": None},
+        {"is_active": None},
+        {"sku": "OTRO-SKU"},
+        {"stock": 10},
+    ],
+)
+def test_product_update_rejects_invalid_changes(invalid_changes: dict) -> None:
+    # sku y stock no se editan: el SKU identifica al producto y el stock solo
+    # cambia con movimientos auditados (reabastecimiento o venta).
+    with pytest.raises(ValidationError):
+        ProductUpdate(**invalid_changes)
