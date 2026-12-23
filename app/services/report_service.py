@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import Row, Select, func, select
+from sqlalchemy import BigInteger, Row, Select, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.models.product import Product
@@ -11,7 +11,8 @@ from app.models.sale_item import SaleItem
 # siguiente por estar guardada en UTC.
 sale_day = func.date(func.timezone("America/Santiago", Sale.created_at))
 units = func.sum(SaleItem.quantity)
-revenue = func.sum(SaleItem.quantity * SaleItem.unit_price)
+# BIGINT antes de multiplicar: INTEGER * INTEGER desborda pasado ~2.147 millones.
+revenue = func.sum(cast(SaleItem.quantity, BigInteger) * SaleItem.unit_price)
 
 
 def _completed_sales(statement: Select, date_from: date | None, date_to: date | None) -> Select:
