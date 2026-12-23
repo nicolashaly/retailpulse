@@ -1,12 +1,13 @@
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.db.session import DbSession
-from app.schemas.product import ProductCreate, ProductRead
+from app.schemas.product import ProductCreate, ProductRead, ProductUpdate
 from app.services.product_service import (
     DuplicateSKUError,
     create_product,
     get_product,
     list_products,
+    update_product,
 )
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -35,3 +36,11 @@ def post_product(payload: ProductCreate, db: DbSession) -> ProductRead:
         return create_product(db, payload)
     except DuplicateSKUError as exc:
         raise HTTPException(status_code=409, detail="El SKU ya existe") from exc
+
+
+@router.patch("/{product_id}", response_model=ProductRead)
+def patch_product(product_id: int, payload: ProductUpdate, db: DbSession) -> ProductRead:
+    product = update_product(db, product_id, payload)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return product
