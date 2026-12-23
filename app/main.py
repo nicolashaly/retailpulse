@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import health, products, sales, stock_movements
+from app.api.routes import health, products, reports, sales, stock_movements
 
 app = FastAPI(
     title="RetailPulse API",
@@ -12,3 +12,4 @@ app.include_router(health.router, prefix="/api/v1")
 app.include_router(products.router, prefix="/api/v1")
 app.include_router(sales.router, prefix="/api/v1")
 app.include_router(stock_movements.router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")

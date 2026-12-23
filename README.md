@@ -11,6 +11,7 @@ API REST de inventario y ventas para una tienda: registra productos, controla el
 - **Concurrencia controlada**: ventas y reabastecimientos bloquean las filas de producto (`SELECT ... FOR UPDATE`) hasta confirmar. Dos ventas simultáneas no pueden vender el mismo stock, y como bloquean en el mismo orden, no quedan esperándose entre sí (deadlock).
 - **Historial de inventario**: el stock parte en cero y solo cambia con un movimiento registrado (anterior, nuevo y motivo).
 - **Ventas que no cambian con el tiempo**: cada ítem guarda el precio y el nombre del producto al momento de la venta. Si después se edita el producto, las ventas pasadas siguen iguales.
+- **Reportes con SQL agregado**: ventas por día y por producto con `GROUP BY` en PostgreSQL. Los días se cuentan en hora de Chile y solo suman las ventas completadas.
 - **Dinero en enteros** (pesos chilenos), sin `FLOAT`, para que los cálculos sean exactos.
 - **PostgreSQL con migraciones** versionadas en Alembic y restricciones en la base (`UNIQUE`, `CHECK`, claves foráneas).
 - **Errores HTTP claros**: 404 si algo no existe, 409 por SKU repetido o falta de stock, 422 por datos inválidos.
@@ -91,6 +92,8 @@ ruff check .     # lint
 | POST | `/api/v1/stock-movements/restock` | Agrega stock a un producto y registra el movimiento |
 | POST | `/api/v1/sales` | Registra una venta y descuenta el stock |
 | GET | `/api/v1/sales/{id}` | Muestra una venta con sus ítems y total |
+| GET | `/api/v1/reports/sales-by-day` | Ventas, unidades e ingresos por día (filtros `date_from` y `date_to`) |
+| GET | `/api/v1/reports/sales-by-product` | Unidades e ingresos por producto, de mayor a menor ingreso |
 
 ## Estructura
 

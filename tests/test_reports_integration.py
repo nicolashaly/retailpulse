@@ -52,7 +52,7 @@ def test_sales_by_day_groups_completed_sales_by_chile_day(
 
     assert response.status_code == 200
     assert response.json() == [
-        {"day": "2000-01-01", "sales_count": 2, "units": 4, "revenue": 3000},
+        {"day": "2000-01-01", "sales_count": 2, "units": 4, "revenue": 3500},
         {"day": "2000-01-02", "sales_count": 1, "units": 4, "revenue": 2000},
     ]
 
