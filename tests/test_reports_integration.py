@@ -82,3 +82,16 @@ def test_reports_respect_the_date_range(
 
     assert [row["day"] for row in by_day] == ["2000-01-02"]
     assert [(row["product_id"], row["units"]) for row in by_product] == [(tea.id, 4)]
+
+
+def test_revenue_above_integer_limit_does_not_break_report(
+    client: TestClient, db_session: Session
+) -> None:
+    # 1.000 x $3.000.000 = 3.000 millones: más que el máximo de un INTEGER de PostgreSQL.
+    tv = make_product(db_session, sku="TEST-REPORT-003", price=3_000_000)
+    make_sale(db_session, datetime(2000, 1, 1, 15, tzinfo=UTC), [(tv, 1000)])
+
+    response = client.get("/api/v1/reports/sales-by-product", params=RANGE)
+
+    assert response.status_code == 200
+    assert response.json()[0]["revenue"] == 3_000_000_000
